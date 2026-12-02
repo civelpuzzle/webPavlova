@@ -1,3 +1,4 @@
+<!-- src/views/HomeView.vue -->
 <script setup>
 import { ref } from 'vue'
 import Header from '../components/Header.vue'
@@ -13,7 +14,32 @@ import Footer from '../components/Footer.vue'
 import Modal from '../components/Modal.vue'
 import ScrollTop from '../components/ScrollTop.vue'
 
+// Задание 1: импорт обоих массивов из data.js
+import { items, reviews } from '../data.js'
+
 const isModalOpen = ref(false)
+
+
+
+
+const activeItems = items.filter(item => item.isActive)
+
+
+const sortedItems = [...items].sort((a, b) => b.year - a.year)
+
+
+const totalCount = items.length
+
+const activeCount = activeItems.length
+
+
+console.log('Всего элементов:', totalCount)
+console.log('Актуальных элементов:', activeCount)
+console.log('Отсортированный список (по году):', sortedItems)
+
+
+const displayItems = sortedItems
+const displayReviews = reviews
 </script>
 
 <template>
@@ -22,9 +48,11 @@ const isModalOpen = ref(false)
     <main>
       <Hero @open-modal="isModalOpen = true" />
       <Advantages />
-      <Assortment />
+
+      <Assortment :items="displayItems" />
       <Steps />
-      <Reviews />
+
+      <Reviews :reviews="displayReviews" />
       <Gallery />
       <FAQ />
       <OrderForm />
