@@ -171,6 +171,10 @@ h2 {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 20px;
 }
+.catalog-grid--fixed {
+  grid-template-columns: repeat(auto-fill, minmax(220px, 250px));
+  justify-content: center;
+}
 .product-card {
   background: #ffffff;
   border-radius: 12px;
