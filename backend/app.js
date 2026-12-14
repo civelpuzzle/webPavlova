@@ -247,9 +247,7 @@ app.delete("/admin/items/:id", verifyToken, async (req, res) => {
     }
 });
 
-// ============================================================
-//  АДМИН-ПАНЕЛЬ: Справочники (для выпадающих списков)
-// ============================================================
+
 
 // Категории
 app.get("/admin/categories", verifyToken, async (req, res) => {
@@ -275,6 +273,173 @@ app.get("/admin/suppliers", verifyToken, async (req, res) => {
         console.error("Ошибка получения поставщиков:", error);
         res.status(500).json({ message: "Ошибка сервера" });
     }
+});
+
+
+app.get("/api/categories", (req, res) => {
+  db.query(
+    "SELECT id_category, name FROM categories ORDER BY name",
+    (err, results) => {
+      if (err) return res.status(500).json({ error: err.message });
+      res.json(results);
+    }
+  );
+});
+
+// Публичный: создание заявки (Задание 4)
+app.post("/api/requests", async (req, res) => {
+  const { first_name, phone, email, id_category, description } = req.body;
+
+  // Серверная валидация
+  if (!first_name || !first_name.trim()) {
+    return res.status(400).json({ message: "Имя обязательно" });
+  }
+  if (first_name.trim().length > 25) {
+    return res.status(400).json({ message: "Имя не должно превышать 25 символов" });
+  }
+  if (!phone || !/^\d{11}$/.test(phone)) {
+    return res.status(400).json({ message: "Некорректный номер телефона (11 цифр)" });
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ message: "Некорректный email" });
+  }
+  if (description && description.length > 500) {
+    return res.status(400).json({ message: "Сообщение слишком длинное (макс. 500 символов)" });
+  }
+  if (!id_category) {
+    return res.status(400).json({ message: "Выберите категорию" });
+  }
+
+  try {
+    await db.promise().query(
+      "INSERT INTO applications (first_name, phone, email, id_category, description, status) VALUES (?, ?, ?, ?, ?, 'new')",
+      [first_name.trim(), phone, email || null, id_category, description || null]
+    );
+    return res.status(201).json({ message: "Заявка успешно создана" });
+  } catch (error) {
+    console.error("Ошибка создания заявки:", error);
+    return res.status(500).json({ message: "Внутренняя ошибка сервера" });
+  }
+});
+
+// Защищённый: список всех заявок (Задание 4, 5)
+app.get("/api/requests", verifyToken, async (req, res) => {
+  try {
+    const [requests] = await db.promise().query(
+      `SELECT a.id_application, a.first_name, a.phone, a.email, a.description,
+              a.status, a.admin_comment, a.created_at, a.id_category,
+              c.name AS category_name
+       FROM applications a
+       JOIN categories c ON c.id_category = a.id_category
+       ORDER BY a.created_at DESC`
+    );
+    res.json(requests);
+  } catch (error) {
+    console.error("Ошибка получения заявок:", error);
+    res.status(500).json({ message: "Ошибка сервера" });
+  }
+});
+
+// Защищённый: одна заявка
+app.get("/api/requests/:id", verifyToken, async (req, res) => {
+  try {
+    const [requests] = await db.promise().query(
+      `SELECT a.*, c.name AS category_name
+       FROM applications a
+       JOIN categories c ON c.id_category = a.id_category
+       WHERE a.id_application = ?`,
+      [req.params.id]
+    );
+    if (requests.length === 0) return res.status(404).json({ message: "Заявка не найдена" });
+    res.json(requests[0]);
+  } catch (error) {
+    res.status(500).json({ message: "Ошибка сервера" });
+  }
+});
+
+// Защищённый: редактирование заявки (Задание 4, 5)
+app.put("/api/requests/:id", verifyToken, async (req, res) => {
+  const { first_name, phone, email, description, status, admin_comment } = req.body;
+  const validStatuses = ['new', 'in_progress', 'accepted', 'rejected', 'completed'];
+  if (!validStatuses.includes(status)) {
+    return res.status(400).json({ message: "Некорректный статус" });
+  }
+  try {
+    const [result] = await db.promise().query(
+      "UPDATE applications SET first_name=?, phone=?, email=?, description=?, status=?, admin_comment=? WHERE id_application=?",
+      [first_name, phone, email || null, description || null, status, admin_comment || null, req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ message: "Заявка не найдена" });
+    res.json({ message: "Заявка обновлена" });
+  } catch (error) {
+    res.status(500).json({ message: "Ошибка сервера" });
+  }
+});
+
+// Защищённый: быстрое изменение статуса (Задание 5)
+app.patch("/api/requests/:id/status", verifyToken, async (req, res) => {
+  const { status, admin_comment } = req.body;
+  const validStatuses = ['new', 'in_progress', 'accepted', 'rejected', 'completed'];
+  if (!validStatuses.includes(status)) {
+    return res.status(400).json({ message: "Некорректный статус" });
+  }
+  try {
+    const [result] = await db.promise().query(
+      "UPDATE applications SET status=?, admin_comment=? WHERE id_application=?",
+      [status, admin_comment !== undefined ? admin_comment : null, req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ message: "Заявка не найдена" });
+    res.json({ message: "Статус обновлён" });
+  } catch (error) {
+    res.status(500).json({ message: "Ошибка сервера" });
+  }
+});
+
+// Защищённый: удаление заявки (Задание 5)
+app.delete("/api/requests/:id", verifyToken, async (req, res) => {
+  try {
+    const [result] = await db.promise().query(
+      "DELETE FROM applications WHERE id_application = ?",
+      [req.params.id]
+    );
+    if (result.affectedRows === 0) return res.status(404).json({ message: "Заявка не найдена" });
+    res.json({ message: "Заявка удалена" });
+  } catch (error) {
+    res.status(500).json({ message: "Ошибка сервера" });
+  }
+});
+
+// Надо удалить думаю
+app.use((req, res, next) => {
+
+  if (req.method !== "GET") return next();
+
+  if (
+    req.path.startsWith("/api/") ||
+    req.path.startsWith("/admin/") ||
+    req.path === "/admin" ||
+    req.path === "/items" ||
+    req.path.startsWith("/createAppMini")
+  ) {
+    return next();
+  }
+
+  if (/\.\w+$/.test(req.path)) {
+    return next();
+  }
+
+
+  const fs = require("fs");
+  const distPath = path.join(__dirname, "..", "vapezone-vue", "dist", "index.html");
+  const devPath = path.join(__dirname, "..", "vapezone-vue", "index.html");
+
+  if (fs.existsSync(distPath)) {
+    return res.sendFile(distPath);
+  } else if (fs.existsSync(devPath)) {
+    return res.sendFile(devPath);
+  } else {
+    return res.status(404).send("Frontend не найден. Запустите Vite или соберите проект.");
+  }
 });
 
 // ===== Запуск сервера =====

@@ -9,6 +9,7 @@ export default defineConfig({
       '/items':         'http://localhost:3000',
       '/admin':         'http://localhost:3000',
       '/createAppMini': 'http://localhost:3000',
+      '/api':           'http://localhost:3000',
     }
   }
 })
