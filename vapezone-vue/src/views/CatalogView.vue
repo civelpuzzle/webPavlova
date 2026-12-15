@@ -350,4 +350,14 @@ const loadItems = async () => {
 :global(body.theme-dark) .catalog-status,
 :global(body.theme-dark) .catalog-empty { color: #9aa7c4; }
 :global(body.theme-dark) .catalog-status--error { color: #ff6b6b; }
+
+/* ===== ПРАВКА 1: адаптивные отступы каталога ===== */
+@media (max-width: 600px) {
+  .catalog-controls { max-width: 100%; }
+  .catalog-sorting { flex-direction: column; align-items: stretch; }
+  .catalog-select,
+  .reset-btn { width: 100%; min-width: 0; }
+  .category-filters { gap: 8px; }
+  .category-btn { font-size: 13px; padding: 8px 14px; }
+}
 </style>

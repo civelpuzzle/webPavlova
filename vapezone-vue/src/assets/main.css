@@ -525,14 +525,47 @@ h2 {
   .hero__title { font-size: 32px; }
   .reviews__grid { grid-template-columns: 1fr; }
   .gallery__main img { height: 260px; }
+
+  .container { padding: 0 20px; }
 }
 
+/* ===== ПРАВКА 1: отступы контента на узких экранах ===== */
 @media (max-width: 600px) {
-  h2 { font-size: 24px; }
+  h2 { font-size: 24px; margin-bottom: 24px; }
   .hero__title { font-size: 28px; }
   .advantages__grid { grid-template-columns: 1fr; }
   .form__row { flex-direction: column; }
   .gallery__thumbs { grid-template-columns: repeat(2, 1fr); }
+
+  /* Увеличенный горизонтальный padding контейнера, чтобы контент не прилипал к краям */
+  .container { padding: 0 20px; }
+
+  /* Дополнительные внутренние отступы секций */
+  .hero__inner   { padding: 36px 0; }
+  .advantages,
+  .catalog,
+  .steps,
+  .reviews,
+  .gallery,
+  .faq,
+  .order         { padding: 40px 0; }
+
+  /* Карточки получают чуть больше внутренних отступов */
+  .product-card,
+  .advantage,
+  .step,
+  .review        { padding: 18px; }
+}
+
+/* Дополнительная страховка для очень узких экранов (≤400px) */
+@media (max-width: 400px) {
+  .container { padding: 0 16px; }
+  .hero__inner { padding: 28px 0; }
+  .header__inner { padding: 12px 0; }
+  .product-card,
+  .advantage,
+  .step,
+  .review { padding: 14px; }
 }
 
 /* =====================================================
@@ -600,6 +633,18 @@ body.theme-dark { background: #101a33; color: #e8edf7; }
 
 .theme-dark .scroll-top { background: #2d5a8e; }
 .theme-dark .scroll-top:hover { background: #6fa8f5; }
+
+/* =====================================================
+   ПРАВКА: Тёмная тема для карточек каталога товаров
+   Используем body.theme-dark для перебивания скоупированных стилей
+   ===================================================== */
+body.theme-dark .catalog-card__category {
+  color: #a8c4f0;
+  background: rgba(126, 176, 240, 0.15);
+}
+body.theme-dark .catalog-card__price {
+  color: #d8e5fa;
+}
 
 /* ===== Фильтр категорий (Каталог) ===== */
 .category-filters {

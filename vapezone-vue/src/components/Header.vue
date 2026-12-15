@@ -1,3 +1,4 @@
+<!-- src/components/Header.vue -->
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { RouterLink, useRouter, useRoute } from 'vue-router'
@@ -9,12 +10,29 @@ const route = useRoute()
 const isNavOpen = ref(false)
 const isDarkTheme = ref(false)
 
+// ===== ПРАВКА 1: загрузка темы из localStorage при монтировании =====
+onMounted(() => {
+  const savedTheme = localStorage.getItem('vapezone_theme')
+  if (savedTheme === 'dark') {
+    isDarkTheme.value = true
+    document.body.classList.add('theme-dark')
+  }
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize)
+})
+
 const toggleNav = () => { isNavOpen.value = !isNavOpen.value }
 const closeNav = () => { isNavOpen.value = false }
 
+// ===== ПРАВКА 1: переключение с сохранением в localStorage =====
 const toggleTheme = () => {
   isDarkTheme.value = !isDarkTheme.value
   document.body.classList.toggle('theme-dark', isDarkTheme.value)
+  // Сохраняем выбор пользователя
+  localStorage.setItem('vapezone_theme', isDarkTheme.value ? 'dark' : 'light')
 }
 
 const navigateToSection = (sectionId) => {
@@ -28,8 +46,6 @@ const navigateToSection = (sectionId) => {
 }
 
 const handleResize = () => { if (window.innerWidth > 768) isNavOpen.value = false }
-onMounted(() => window.addEventListener('resize', handleResize))
-onUnmounted(() => window.removeEventListener('resize', handleResize))
 </script>
 
 <template>
