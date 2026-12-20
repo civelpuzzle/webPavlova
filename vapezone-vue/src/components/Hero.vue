@@ -9,7 +9,7 @@ const scrollToCatalog = () => {
 
 <template>
   <section class="hero">
-    <!-- ПРАВКА 2: .container и .hero__inner разделены на два элемента -->
+
     <div class="container">
       <div class="hero__inner">
         <div class="hero__content">

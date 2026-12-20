@@ -8,7 +8,6 @@
       </div>
     </header>
 
-    <!-- Вкладки -->
     <div class="dash-tabs">
       <button class="dash-tab" :class="{ 'dash-tab--active': activeTab === 'items' }" @click="activeTab = 'items'">
         📦 Товары
@@ -16,10 +15,14 @@
       <button class="dash-tab" :class="{ 'dash-tab--active': activeTab === 'requests' }" @click="activeTab = 'requests'">
         📋 Заявки
       </button>
+      <button class="dash-tab" :class="{ 'dash-tab--active': activeTab === 'analytics' }" @click="activeTab = 'analytics'">
+        📊 Аналитика
+      </button>
     </div>
 
     <div class="dash-content">
-      <!-- Вкладка: Товары -->
+
+      <!-- ═════ ТОВАРЫ ═════ -->
       <template v-if="activeTab === 'items'">
         <div class="dash-toolbar">
           <h2>Каталог товаров</h2>
@@ -69,8 +72,15 @@
         />
       </template>
 
-      <!-- Вкладка: Заявки -->
+      <!-- ═════ ЗАЯВКИ ═════ -->
       <RequestsPanel
+        v-else-if="activeTab === 'requests'"
+        :token="token"
+        @show-toast="(msg, type) => emit('showToast', msg, type)"
+      />
+
+      <!-- ═════ АНАЛИТИКА ═════ -->
+      <AnalyticsPanel
         v-else
         :token="token"
         @show-toast="(msg, type) => emit('showToast', msg, type)"
@@ -82,12 +92,12 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import ItemModal from './ItemModal.vue'
+import AnalyticsPanel from './AnalyticsPanel.vue'
 import RequestsPanel from '../RequestsPanel.vue'
 
 const props = defineProps({ token: String, adminName: String })
 const emit = defineEmits(['logout', 'showToast'])
 
-// Вкладки
 const activeTab = ref('items')
 
 const items = ref([])
@@ -187,7 +197,15 @@ onMounted(loadAll)
   background: #1a2634;
   border-bottom: 1px solid #2a3a4e;
   padding: 0 28px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a3a4e #1a2634;
 }
+.dash-tabs::-webkit-scrollbar { height: 5px; }
+.dash-tabs::-webkit-scrollbar-track { background: #1a2634; }
+.dash-tabs::-webkit-scrollbar-thumb { background: #2a3a4e; border-radius: 3px; }
+.dash-tabs::-webkit-scrollbar-thumb:hover { background: #4a9eff; }
+
 .dash-tab {
   padding: 12px 24px;
   background: transparent;
@@ -197,11 +215,17 @@ onMounted(loadAll)
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: color 0.2s, border-color 0.2s;
 }
 .dash-tab:hover { color: #e0e6ed; }
 .dash-tab--active {
   color: #4a9eff;
   border-bottom-color: #4a9eff;
+}
+
+@media (max-width: 600px) {
+  .dash-tabs { padding: 0 12px; }
+  .dash-tab { padding: 11px 14px; font-size: 13px; }
 }
 </style>

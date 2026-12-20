@@ -409,6 +409,164 @@ app.delete("/api/requests/:id", verifyToken, async (req, res) => {
   }
 });
 
+// ============================================================
+//  АНАЛИТИКА: агрегация данных (COUNT / GROUP BY / JOIN / SUM)
+// ============================================================
+app.get("/api/analytics", verifyToken, async (req, res) => {
+  // Валидация параметров через белый список
+  const daysRaw = Number(req.query.days);
+  const thresholdRaw = Number(req.query.threshold);
+  const days = [7, 14, 30].includes(daysRaw) ? daysRaw : 7;
+  const threshold = [5, 10, 20].includes(thresholdRaw) ? thresholdRaw : 5;
+
+  // Начальная дата периода (YYYY-MM-DD) — считаем в JS,
+  // чтобы не подставлять плейсхолдер внутрь INTERVAL
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  start.setDate(start.getDate() - (days - 1));
+  const startStr = start.toISOString().slice(0, 10);
+
+  try {
+    const p = db.promise();
+
+    const [
+      [statusRows],
+      [totalRows],
+      [lowStockRows],
+      [inventoryRows],
+      [categoryRows],
+      [trendRows],
+      [todayRows]
+    ] = await Promise.all([
+      // 1. Распределение заявок по статусам
+      p.query(
+        `SELECT status, COUNT(*) AS count
+         FROM applications
+         GROUP BY status`
+      ),
+      // 2. Общее количество заявок
+      p.query(`SELECT COUNT(*) AS total FROM applications`),
+      // 3. Товары, которые заканчиваются
+      p.query(
+        `SELECT i.id_item, i.name, i.stock_balance, i.price,
+                c.name AS category_name
+         FROM items i
+         JOIN categories c ON c.id_category = i.id_category
+         WHERE i.stock_balance < ?
+         ORDER BY i.stock_balance ASC, i.name ASC`,
+        [threshold]
+      ),
+      // 4. Сводка по складу
+      p.query(
+        `SELECT COUNT(*) AS total_items,
+                COALESCE(SUM(stock_balance), 0) AS total_units,
+                COALESCE(SUM(price * stock_balance), 0) AS stock_value,
+                COALESCE(SUM(CASE WHEN stock_balance = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock
+         FROM items`
+      ),
+      // 5. Категории: сколько заявок и сколько товаров
+      //    COUNT(DISTINCT ...) — из-за двойного LEFT JOIN
+      p.query(
+        `SELECT c.id_category, c.name,
+                COUNT(DISTINCT a.id_application) AS request_count,
+                COUNT(DISTINCT i.id_item)        AS item_count
+         FROM categories c
+         LEFT JOIN applications a ON a.id_category = c.id_category
+         LEFT JOIN items i        ON i.id_category = c.id_category
+         GROUP BY c.id_category, c.name
+         ORDER BY request_count DESC, c.name ASC`
+      ),
+      // 6. Динамика заявок за период
+      p.query(
+        `SELECT DATE(created_at) AS day, COUNT(*) AS count
+         FROM applications
+         WHERE created_at >= ?
+         GROUP BY DATE(created_at)
+         ORDER BY day ASC`,
+        [startStr]
+      ),
+      // 7. Заявки за сегодня
+      p.query(
+        `SELECT COUNT(*) AS count
+         FROM applications
+         WHERE DATE(created_at) = CURDATE()`
+      )
+    ]);
+
+    // --- Статусы: приводим все 5 ключей, отсутствующие = 0 ---
+    const STATUS_KEYS = ["new", "in_progress", "accepted", "rejected", "completed"];
+    const byStatus = {};
+    STATUS_KEYS.forEach(k => { byStatus[k] = 0; });
+    statusRows.forEach(r => {
+      if (byStatus[r.status] !== undefined) byStatus[r.status] = Number(r.count);
+    });
+
+    const totalRequests = Number(totalRows[0]?.total || 0);
+    const doneCount = byStatus.accepted + byStatus.completed;
+    const conversion = totalRequests > 0
+      ? Math.round((doneCount / totalRequests) * 100)
+      : 0;
+
+    // --- Тренд: заполняем пропущенные дни нулями ---
+    const trendMap = new Map();
+    trendRows.forEach(r => {
+      const key = r.day instanceof Date
+        ? r.day.toISOString().slice(0, 10)
+        : String(r.day).slice(0, 10);
+      trendMap.set(key, Number(r.count));
+    });
+
+    const trend = [];
+    for (let i = 0; i < days; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      trend.push({ date: key, count: trendMap.get(key) || 0 });
+    }
+
+    const inv = inventoryRows[0] || {};
+    const lowStock = lowStockRows.map(r => ({
+      id_item: r.id_item,
+      name: r.name,
+      stock_balance: Number(r.stock_balance),
+      price: Number(r.price),
+      category_name: r.category_name
+    }));
+
+    const categories = categoryRows.map(r => ({
+      id_category: r.id_category,
+      name: r.name,
+      request_count: Number(r.request_count),
+      item_count: Number(r.item_count)
+    }));
+
+    res.json({
+      generatedAt: new Date().toISOString(),
+      params: { days, threshold },
+      requests: {
+        total: totalRequests,
+        byStatus,
+        trend,
+        todayCount: Number(todayRows[0]?.count || 0),
+        avgPerDay: days > 0 ? +(totalRequests / days).toFixed(1) : 0,
+        conversion
+      },
+      inventory: {
+        totalItems: Number(inv.total_items || 0),
+        totalUnits: Number(inv.total_units || 0),
+        stockValue: Number(inv.stock_value || 0),
+        outOfStockCount: Number(inv.out_of_stock || 0),
+        lowStockCount: lowStock.length,
+        lowStock
+      },
+      categories
+    });
+  } catch (error) {
+    console.error("Ошибка аналитики:", error);
+    res.status(500).json({ message: "Ошибка сервера при расчёте аналитики" });
+  }
+});
+
 // Надо удалить думаю
 app.use((req, res, next) => {
 

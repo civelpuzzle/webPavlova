@@ -6,8 +6,7 @@ import AdminView from '../views/AdminView.vue'
 const routes = [
   { path: '/', name: 'home', component: HomeView },
   { path: '/catalog', name: 'catalog', component: CatalogView },
-  { path: '/admin', name: 'admin', component: AdminView },
-  { path: '/:pathMatch(.*)*', redirect: '/' }
+  { path: '/admin', name: 'admin', component: AdminView }
 ]
 
 const router = createRouter({

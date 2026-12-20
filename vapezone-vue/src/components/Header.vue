@@ -63,7 +63,7 @@ const handleResize = () => { if (window.innerWidth > 768) isNavOpen.value = fals
           <li><a href="#" class="nav__link" @click.prevent="navigateToSection('order')">Контакты</a></li>
           <li class="nav__login-item">
             <a href="#" class="button button--primary button--small nav__login-button"
-               @click.prevent="emit('open-modal'); closeNav()">Войти</a>
+               @click.prevent="emit('open-modal'); closeNav()">Заявка</a>
           </li>
         </ul>
       </nav>
@@ -71,7 +71,7 @@ const handleResize = () => { if (window.innerWidth > 768) isNavOpen.value = fals
       <div class="header__actions">
         <button class="theme-toggle" @click="toggleTheme">{{ isDarkTheme ? '☀️' : '🌙' }}</button>
         <a href="#" class="button button--primary button--small header__login"
-           @click.prevent="emit('open-modal')">Войти</a>
+           @click.prevent="emit('open-modal')">Заявка</a>
         <button class="burger" :class="{ 'burger--active': isNavOpen }" @click="toggleNav">
           <span class="burger__line"></span>
           <span class="burger__line"></span>
